@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR" style="background:#090b0a;color:#f4f0e8">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#090b0a" id="metaThemeColor">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Kalu</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preload" as="image" href="icons/icon.png">
+  <style>html,body{background:#090b0a;color:#f4f0e8;margin:0}</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="wallpaper-layer" id="wallpaperLayer" aria-hidden="true"></div>
+
+  <main>
+    <div class="workspace" id="workspace">
+      <div class="grid" id="grid"></div>
+      <div id="items"></div>
+    </div>
+  </main>
+
+  <div class="minimized-dock" id="minimizedDock" aria-label="Aplicativos minimizados"></div>
+
+  <div class="float-scrim" id="floatScrim" aria-hidden="true"></div>
+  <div class="floating-bar" id="floatingBar" role="toolbar"></div>
+
+  <section class="app-runner" id="appRunner" aria-hidden="true">
+    <div class="runner-windows-host" id="runnerWindowsHost"></div>
+    <div class="runner-bar-wrap" id="runnerBarWrap" role="button" aria-label="Menu do sistema Kalu">
+      <div class="runner-bar-line" id="runnerBarLine"></div>
+    </div>
+  </section>
+
+  <section class="recents-overlay" id="recentsOverlay" aria-hidden="true">
+    <div class="recents-track" id="recentsTrack"></div>
+    <button type="button" class="recents-close-btn" id="recentsCloseBtn" aria-label="Fechar"></button>
+  </section>
+
+  <section class="folder-overlay" id="folderOverlay" aria-hidden="true">
+    <div class="folder-modal" id="folderModal">
+      <div class="folder-modal-inner-fade">
+        <input type="text" class="folder-title-input" id="folderTitleInput" value="Pasta" maxlength="24" autocomplete="off">
+        <div class="folder-apps-grid" id="folderAppsGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <input type="file" id="kaluBackupInput" accept=".json,application/json" hidden>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="config.js"></script>
+  <script src="icons.js"></script>
+  <script src="storage.js"></script>
+  <script src="sync.js"></script>
+  <script src="system_apps.js"></script>
+  <script src="widgets.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
