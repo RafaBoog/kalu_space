@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kalu-os-v145';
+const CACHE_NAME = 'kalu-os-v146';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -4366,68 +4366,82 @@ renderPageIndicator();
 
 bootKaluCloudAndStore();
 
-
-// --- Auto PWA Install Prompt (beforeinstallprompt) ---
+// --- Kalu Sleek Single-Line PWA Install Strip (No Card) ---
 (() => {
   let deferredInstallPrompt = null;
-  const DISMISS_KEY = 'kalu_pwa_install_dismissed_at';
+  const DISMISS_KEY = 'kalu_pwa_strip_dismissed_at';
 
   function isStandaloneMode() {
     return window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
   }
 
-  function showInstallBanner() {
+  function showInstallStrip() {
     if (!deferredInstallPrompt || isStandaloneMode()) return;
-    if (document.getElementById('kalu-auto-install-bar')) return;
+    if (document.getElementById('kalu-install-strip')) return;
     const lastDismiss = Number(localStorage.getItem(DISMISS_KEY) || 0);
     if (Date.now() - lastDismiss < 1000 * 60 * 60 * 12) return;
 
-    const bar = document.createElement('div');
-    bar.id = 'kalu-auto-install-bar';
-    bar.style.cssText = [
-      'position:fixed', 'left:50%', 'bottom:18px', 'transform:translateX(-50%)',
-      'z-index:99999', 'display:flex', 'align-items:center', 'gap:12px',
-      'padding:10px 14px', 'border-radius:14px',
-      'background:rgba(15,18,16,0.96)', 'border:1px solid rgba(212,175,55,0.45)',
-      'box-shadow:0 10px 28px rgba(0,0,0,0.55)', 'color:#f5f5f5',
-      'font-family:system-ui,-apple-system,sans-serif', 'font-size:13px',
-      'max-width:92vw'
+    const strip = document.createElement('div');
+    strip.id = 'kalu-install-strip';
+    strip.setAttribute('role', 'region');
+    strip.setAttribute('aria-label', 'Instalar Kalu');
+    strip.style.cssText = [
+      'position:fixed',
+      'left:50%',
+      'bottom:14px',
+      'transform:translateX(-50%)',
+      'z-index:99999',
+      'display:inline-flex',
+      'align-items:center',
+      'gap:8px',
+      'padding:6px 8px 6px 8px',
+      'border-radius:999px',
+      'background:rgba(12,14,13,0.92)',
+      'backdrop-filter:blur(10px)',
+      '-webkit-backdrop-filter:blur(10px)',
+      'border:1px solid rgba(212,175,55,0.35)',
+      'box-shadow:0 8px 24px rgba(0,0,0,0.45)',
+      'color:#f3f4f6',
+      'font-family:system-ui,-apple-system,sans-serif',
+      'font-size:12px',
+      'white-space:nowrap',
+      'width:max-content',
+      'max-width:94vw'
     ].join(';');
 
-    bar.innerHTML = `
-      <img src="icon-192.png" alt="Kalu" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;">
-      <div style="display:flex;flex-direction:column;line-height:1.25;">
-        <strong style="font-size:13px;color:#f5e6b3;">Instalar Kalu</strong>
-        <span style="font-size:11px;opacity:0.78;">Abrir em tela cheia como app</span>
-      </div>
-      <button id="kalu-install-now-btn" style="margin-left:4px;padding:7px 12px;border:none;border-radius:9px;background:#d4af37;color:#090b0a;font-weight:700;font-size:12px;cursor:pointer;">Instalar</button>
-      <button id="kalu-install-close-btn" aria-label="Fechar" style="padding:4px 6px;border:none;background:transparent;color:#aaa;font-size:16px;cursor:pointer;line-height:1;">×</button>
+    strip.innerHTML = `
+      <img src="icons/icon.png" alt="Kalu" style="width:22px;height:22px;border-radius:999px;object-fit:cover;flex-shrink:0;">
+      <span style="font-weight:600;color:#f5e6b3;letter-spacing:0.01em;">Kalu OS</span>
+      <span style="opacity:0.45;">·</span>
+      <span style="opacity:0.85;">Modo app</span>
+      <button id="kalu-strip-install-btn" type="button" style="margin-left:2px;padding:4px 10px;border:1px solid rgba(212,175,55,0.55);border-radius:999px;background:rgba(212,175,55,0.16);color:#f5e6b3;font-weight:700;font-size:11px;cursor:pointer;line-height:1.2;">Instalar</button>
+      <button id="kalu-strip-close-btn" type="button" aria-label="Fechar" style="padding:2px 5px;border:none;background:transparent;color:rgba(243,244,246,0.55);font-size:14px;cursor:pointer;line-height:1;">×</button>
     `;
 
-    document.body.appendChild(bar);
+    document.body.appendChild(strip);
 
-    bar.querySelector('#kalu-install-now-btn')?.addEventListener('click', async () => {
+    strip.querySelector('#kalu-strip-install-btn')?.addEventListener('click', async () => {
       if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
       try { await deferredInstallPrompt.userChoice; } catch {}
       deferredInstallPrompt = null;
-      bar.remove();
+      strip.remove();
     });
 
-    bar.querySelector('#kalu-install-close-btn')?.addEventListener('click', () => {
+    strip.querySelector('#kalu-strip-close-btn')?.addEventListener('click', () => {
       localStorage.setItem(DISMISS_KEY, String(Date.now()));
-      bar.remove();
+      strip.remove();
     });
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    setTimeout(showInstallBanner, 1200);
+    setTimeout(showInstallStrip, 1200);
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    document.getElementById('kalu-auto-install-bar')?.remove();
+    document.getElementById('kalu-install-strip')?.remove();
   });
 })();
