@@ -1,5 +1,5 @@
 // ============================================================
-// KALU v1.3.0 — 4 TELAS × 2 GRADES, TEMAS MUTÁVEIS & MULTITAREFA
+// KALU v1.4.4 — 4 TELAS × 2 GRADES, TEMAS MUTÁVEIS & MULTITAREFA
 // ============================================================
 let MAX_PAGES = window.KALU_CONFIG.grid.maxPages || 12;
 const SYSTEM_MEDIA_APP_ID = 'kalu-system-media';
@@ -286,7 +286,9 @@ let pageSwipe = null;
 
 for (const p of pages) {
   for (const it of (p.items || [])) {
-    if (it.type !== 'widget') {
+    if (it.type === 'folder' && Array.isArray(it.apps)) {
+      it.apps.forEach(a => { const s = resolveBestIconSrc(a); if (s) preloadIconSrc(s); });
+    } else if (it.type !== 'widget') {
       const s = resolveBestIconSrc(it);
       if (s) preloadIconSrc(s);
     }
@@ -2068,7 +2070,7 @@ function mergeAppIntoFolderTarget(draggedApp, target) {
 
 function renderFolderItemDom(el, it, force = false) {
   const apps = Array.isArray(it.apps) ? it.apps : [];
-  const sig = `${it.w}x${it.h}:${it.name}:${apps.map(a => a.appId).join(',')}`;
+  const sig = `${it.w}x${it.h}:${it.name}:${apps.map(a => `${a.appId}:${resolveBestIconSrc(a).length}:${appBadgesMap.get(a.appId) || ''}`).join('|')}`;
   if (!force && el.dataset.folderSig === sig) return;
   el.dataset.folderSig = sig;
 
@@ -3359,6 +3361,14 @@ async function refreshInstalledMap() {
   });
 }
 
+function ensureAllInstalledAppsOnActiveScreen() {
+  for (const pkg of storeInstalledMap.values()) {
+    if (pkg && pkg.appId && !isHeadlessOrSystemUiPkg(pkg)) {
+      placeAppIconOnWorkspace(pkg);
+    }
+  }
+}
+
 function placeAppIconOnWorkspace(pkg) {
   // Módulos de sistema invisíveis (Perfil, Gaveta de Widgets) e pacotes puros de widgets NUNCA criam ícone 1×1 na grade!
   if (!pkg || !pkg.appId || isHeadlessOrSystemUiPkg(pkg)) return;
@@ -3930,8 +3940,12 @@ async function flushPendingRealtimeUpdates() {
     for (const p of pages) {
       p.items = (p.items || []).filter(it => !(it.type !== 'widget' && SYSTEM_UI_IDS.has(it.appId)));
       for (const it of p.items) {
-        const s = resolveBestIconSrc(it);
-        if (s) preloadIconSrc(s);
+        if (it.type === 'folder' && Array.isArray(it.apps)) {
+          it.apps.forEach(a => { const s = resolveBestIconSrc(a); if (s) preloadIconSrc(s); });
+        } else {
+          const s = resolveBestIconSrc(it);
+          if (s) preloadIconSrc(s);
+        }
       }
     }
     items = currentPage().items;
@@ -3958,7 +3972,7 @@ window.addEventListener('kalu:cache-changed', async e => {
     if (d.appId === SYSTEM_MEDIA_APP_ID) applySystemVisualSettings();
     refreshWidgetsForAppInPlace(d.appId || null);
   } else if (d.kind === 'workspace' && d.fromBus) {
-    const fresh = window.KaluStorage.loadWorkspace(null);
+    const fresh = window.KaluStorage.loadWorkspace(null, activeScreen.key);
     if (fresh && Array.isArray(fresh.pages)) {
       pages = fresh.pages;
       homePageId = fresh.homePageId || pages[0].id;
@@ -4113,13 +4127,43 @@ function mergePagesItems(basePages, extraPages) {
   const existingKeys = new Set();
   for (const pg of cloned) {
     for (const it of (pg.items || [])) {
-      existingKeys.add(it.type === 'widget' ? `w:${it.widgetId}:${it.x}:${it.y}` : `a:${it.appId}`);
+      if (it.type === 'widget') {
+        existingKeys.add(`w:${it.widgetId}:${it.x}:${it.y}`);
+      } else if (it.type === 'folder' && Array.isArray(it.apps)) {
+        existingKeys.add(`f:${it.apps.map(a => a.appId).sort().join(',')}`);
+        it.apps.forEach(a => { if (a?.appId) existingKeys.add(`a:${a.appId}`); });
+      } else if (it.appId) {
+        existingKeys.add(`a:${it.appId}`);
+      }
     }
   }
   const extrasToPlace = [];
   for (const pg of (extraPages || [])) {
     for (const it of (pg.items || [])) {
       if (it.appId === 'kalu-store') continue;
+      if (it.type === 'folder' && Array.isArray(it.apps)) {
+        const remainingApps = it.apps.filter(a => a?.appId && !existingKeys.has(`a:${a.appId}`));
+        if (remainingApps.length >= 2) {
+          const fk = `f:${remainingApps.map(a => a.appId).sort().join(',')}`;
+          if (!existingKeys.has(fk)) {
+            existingKeys.add(fk);
+            remainingApps.forEach(a => existingKeys.add(`a:${a.appId}`));
+            extrasToPlace.push({ ...JSON.parse(JSON.stringify(it)), apps: remainingApps, w: 1, h: 1 });
+          }
+        } else if (remainingApps.length === 1) {
+          const only = remainingApps[0];
+          existingKeys.add(`a:${only.appId}`);
+          extrasToPlace.push({
+            id: 'app-' + only.appId + '-' + Date.now(),
+            type: 'app',
+            appId: only.appId,
+            name: only.name || only.appId,
+            iconUrl: only.iconUrl || '',
+            w: 1, h: 1, x: 0, y: 0
+          });
+        }
+        continue;
+      }
       const k = it.type === 'widget' ? `w:${it.widgetId}:${it.x}:${it.y}` : `a:${it.appId}`;
       if (!existingKeys.has(k)) {
         existingKeys.add(k);
@@ -4230,6 +4274,7 @@ async function applyRemoteCloudBundle(cloudBundle, forceAdopt = false, fallbackL
     items = (pages.find(p => p.id === currentPageId) || pages[0]).items;
 
     ensureEssentialIconsOnActiveScreen();
+    ensureAllInstalledAppsOnActiveScreen();
     remoteWorkspaces[activeScreen.key] = { pages, currentPageId, homePageId, updatedAt: cloudTs || Date.now() };
 
     localUpdatedAt = window.KaluStorage.saveWorkspace(
@@ -4253,6 +4298,7 @@ async function bootKaluCloudAndStore() {
   await window.KaluStorage.hydrateAppStatesFromDB();
   await refreshInstalledMap();
   ensureEssentialIconsOnActiveScreen();
+  ensureAllInstalledAppsOnActiveScreen();
   render();
 
   try {
@@ -4288,11 +4334,7 @@ async function bootKaluCloudAndStore() {
         items = currentPage().items;
       }
       await refreshInstalledMap();
-      for (const pkg of storeInstalledMap.values()) {
-        if ((pkg.isNative || pkg.appId === 'kalu-store') && !isHeadlessOrSystemUiPkg(pkg)) {
-          placeAppIconOnWorkspace(pkg);
-        }
-      }
+      ensureAllInstalledAppsOnActiveScreen();
       if (Array.isArray(updatedPkgs) && updatedPkgs.length) {
         updatedPkgs.forEach(placeAppIconOnWorkspace);
       }
@@ -4323,3 +4365,69 @@ render();
 renderPageIndicator();
 
 bootKaluCloudAndStore();
+
+
+// --- Auto PWA Install Prompt (beforeinstallprompt) ---
+(() => {
+  let deferredInstallPrompt = null;
+  const DISMISS_KEY = 'kalu_pwa_install_dismissed_at';
+
+  function isStandaloneMode() {
+    return window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+  }
+
+  function showInstallBanner() {
+    if (!deferredInstallPrompt || isStandaloneMode()) return;
+    if (document.getElementById('kalu-auto-install-bar')) return;
+    const lastDismiss = Number(localStorage.getItem(DISMISS_KEY) || 0);
+    if (Date.now() - lastDismiss < 1000 * 60 * 60 * 12) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'kalu-auto-install-bar';
+    bar.style.cssText = [
+      'position:fixed', 'left:50%', 'bottom:18px', 'transform:translateX(-50%)',
+      'z-index:99999', 'display:flex', 'align-items:center', 'gap:12px',
+      'padding:10px 14px', 'border-radius:14px',
+      'background:rgba(15,18,16,0.96)', 'border:1px solid rgba(212,175,55,0.45)',
+      'box-shadow:0 10px 28px rgba(0,0,0,0.55)', 'color:#f5f5f5',
+      'font-family:system-ui,-apple-system,sans-serif', 'font-size:13px',
+      'max-width:92vw'
+    ].join(';');
+
+    bar.innerHTML = `
+      <img src="icon-192.png" alt="Kalu" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;">
+      <div style="display:flex;flex-direction:column;line-height:1.25;">
+        <strong style="font-size:13px;color:#f5e6b3;">Instalar Kalu</strong>
+        <span style="font-size:11px;opacity:0.78;">Abrir em tela cheia como app</span>
+      </div>
+      <button id="kalu-install-now-btn" style="margin-left:4px;padding:7px 12px;border:none;border-radius:9px;background:#d4af37;color:#090b0a;font-weight:700;font-size:12px;cursor:pointer;">Instalar</button>
+      <button id="kalu-install-close-btn" aria-label="Fechar" style="padding:4px 6px;border:none;background:transparent;color:#aaa;font-size:16px;cursor:pointer;line-height:1;">×</button>
+    `;
+
+    document.body.appendChild(bar);
+
+    bar.querySelector('#kalu-install-now-btn')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch {}
+      deferredInstallPrompt = null;
+      bar.remove();
+    });
+
+    bar.querySelector('#kalu-install-close-btn')?.addEventListener('click', () => {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+      bar.remove();
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    setTimeout(showInstallBanner, 1200);
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    document.getElementById('kalu-auto-install-bar')?.remove();
+  });
+})();

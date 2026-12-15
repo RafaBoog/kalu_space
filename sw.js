@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kalu-os-v143';
+const CACHE_NAME = 'kalu-os-v145';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const CORE_ASSETS = [
   './widgets.js',
   './app.js',
   './manifest.json',
-  './icons/icon.png'
+  './icon.png',
+  './icon-192.png'
 ];
 
 self.addEventListener('install', event => {

@@ -759,6 +759,19 @@ const KaluSync = (() => {
           delete copy.iconUrl;
           return copy;
         }
+        if (it.type === 'folder' && Array.isArray(it.apps)) {
+          return {
+            ...it,
+            apps: it.apps.map(a => {
+              if (a?.iconUrl && String(a.iconUrl).startsWith('data:')) {
+                const ac = { ...a };
+                delete ac.iconUrl;
+                return ac;
+              }
+              return a;
+            })
+          };
+        }
         return it;
       })
     }));

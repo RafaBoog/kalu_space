@@ -1,9 +1,9 @@
 // ============================================================
-// KALU CONFIG v1.3.0 — 4 TELAS × 2 GRADES, TEMAS & MULTITAREFA
+// KALU CONFIG v1.4.4 — 4 TELAS × 2 GRADES, TEMAS & MULTITAREFA
 // ============================================================
 const KALU_CONFIG = {
   appName: 'Kalu',
-  version: '1.4.3',
+  version: '1.4.4',
   grid: {
     cols: 5,
     rows: 9,
